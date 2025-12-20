@@ -12,12 +12,12 @@ typedef struct {
     bool corp;
 } Object;
 
-Object* make_object(
+Object* object_create(
     Vec2d pos, 
     char ch, 
     bool corp
 );
 
-void free_objects(PArray* objects);
+void object_free(Object** obj);
 
 #endif

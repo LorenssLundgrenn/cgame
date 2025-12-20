@@ -21,13 +21,14 @@ typedef struct QTree {
     struct QTree* se;
 } QTree;
 
-QTree* make_qtree(Rect region);
+QTree* qtree_create(Rect region);
+void qtree_free(QTree** qtree_ptr);
+
 bool qtree_insert(QTree* qtree, Object* obj);
 void qtree_query(
     QTree* qtree, 
-    Rect rect, 
-    PArray* objects
+    Rect search_area, 
+    PArray* result_ptr
 );
-void qtree_free(QTree* qtree);
 
 #endif

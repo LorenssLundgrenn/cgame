@@ -19,20 +19,20 @@ void qtree_move_objects(QTree* qtree) {
         qtree_insert(qtree->se, obj);
     }
 
-    parr_free(&qtree->objects);
+    parr_destroy(&qtree->objects);
 }
 
-int qtree_get_subdiv_width(Rect region) {
+int qtree_calc_subdiv_width(Rect region) {
     return rect_get_width(region) / 2;
 }
 
-int qtree_get_subdiv_height(Rect region) {
+int qtree_calc_subdiv_height(Rect region) {
     return rect_get_height(region) / 2;
 }
 
 bool qtree_can_subdiv(QTree* qtree) {
-    int new_w = qtree_get_subdiv_width(qtree->region);
-    int new_h = qtree_get_subdiv_height(qtree->region);
+    int new_w = qtree_calc_subdiv_width(qtree->region);
+    int new_h = qtree_calc_subdiv_height(qtree->region);
 
     if (
         new_w < QTREE_MIN_SUBDIV_SIZE    
@@ -46,18 +46,18 @@ void qtree_subdiv(QTree* qtree) {
     int x2 = qtree->region.br.x;
     int y2 = qtree->region.br.y;
 
-    int w = qtree_get_subdiv_width(qtree->region);
-    int h = qtree_get_subdiv_height(qtree->region);
+    int w = qtree_calc_subdiv_width(qtree->region);
+    int h = qtree_calc_subdiv_height(qtree->region);
 
-    Rect nw = { {x1, y1},       {x1+w-1, y1+h-1} };
-    Rect ne = { {x1+w, y1},     {x2,     y1+h-1} };
-    Rect sw = { {x1, y1+h},     {x1+w-1, y2} };
-    Rect se = { {x1+w, y1+h},   {x2,     y2} };
+    Rect nw_rect = { {x1, y1},       {x1+w-1, y1+h-1} };
+    Rect ne_rect = { {x1+w, y1},     {x2,     y1+h-1} };
+    Rect sw_rect = { {x1, y1+h},     {x1+w-1, y2} };
+    Rect se_rect = { {x1+w, y1+h},   {x2,     y2} };
 
-    qtree->nw = make_qtree(nw);
-    qtree->ne = make_qtree(ne);
-    qtree->sw = make_qtree(sw);
-    qtree->se = make_qtree(se);
+    qtree->nw = qtree_create(nw_rect);
+    qtree->ne = qtree_create(ne_rect);
+    qtree->sw = qtree_create(sw_rect);
+    qtree->se = qtree_create(se_rect);
 
     qtree_move_objects(qtree);
 
@@ -66,7 +66,7 @@ void qtree_subdiv(QTree* qtree) {
 
 // external functions
 
-QTree* make_qtree(Rect region) {
+QTree* qtree_create(Rect region) {
     QTree* qtree = malloc(sizeof(QTree));
 
     parr_init(&qtree->objects);
@@ -81,24 +81,45 @@ QTree* make_qtree(Rect region) {
     return qtree;
 }
 
+void qtree_free(QTree** qtree_ptr) {
+    if (!qtree_ptr || !*qtree_ptr) return;
+    QTree* qtree = *qtree_ptr;
+
+    if (!qtree->is_leaf) {
+        qtree_free(&qtree->nw);
+        qtree_free(&qtree->ne);
+        qtree_free(&qtree->sw);
+        qtree_free(&qtree->se);
+        qtree->is_leaf = true;
+    }
+
+    parr_destroy(&qtree->objects);
+    qtree->region = (Rect){
+        .tl = {0, 0},
+        .br = {0, 0}
+    };
+
+    free(*qtree_ptr);
+    *qtree_ptr = NULL;
+}
+
 bool qtree_insert(QTree* qtree, Object* obj) {
     if (!rect_contains_vec2d(qtree->region, obj->pos)) {
         return false;
     }
 
-    // object count must be lower than max capacity
-    // if it's possible to subdivide. The node must
-    // always be a leaf node to insert objects.
-    if (( qtree->objects.size < QTREE_MAX_CAPACITY
-        || !qtree_can_subdiv(qtree) )
-        && qtree->is_leaf
-    ) {
-        parr_append(&qtree->objects, obj);
-        return true;
-    }
-
     if (qtree->is_leaf) {
-        qtree_subdiv(qtree);
+        if (
+            qtree->objects.size < QTREE_MAX_CAPACITY
+            || !qtree_can_subdiv(qtree)
+        ) {
+            parr_append(&qtree->objects, obj);
+            return true;
+        } 
+        
+        else {
+            qtree_subdiv(qtree);
+        }
     }
 
     if (qtree_insert(qtree->nw, obj)) return true;
@@ -111,39 +132,23 @@ bool qtree_insert(QTree* qtree, Object* obj) {
 
 void qtree_query(
     QTree* qtree, 
-    Rect rect, 
-    PArray* objects
+    Rect search_area, 
+    PArray* result_ptr
 ) {
-    if (!rect_intersects_rect(qtree->region, rect)) return;
+    if (!rect_intersects_rect(qtree->region, search_area)) return;
 
     if (qtree->is_leaf) {
         for (int i = 0; i < qtree->objects.size; i++) {
             Object* obj = parr_at(qtree->objects, i);
 
-            if (rect_contains_vec2d(rect, obj->pos)) {
-                parr_append(objects, obj);
+            if (rect_contains_vec2d(search_area, obj->pos)) {
+                parr_append(result_ptr, obj);
             }
         }
     } else {
-        qtree_query(qtree->nw, rect, objects);
-        qtree_query(qtree->ne, rect, objects);
-        qtree_query(qtree->sw, rect, objects);
-        qtree_query(qtree->se, rect, objects);
+        qtree_query(qtree->nw, search_area, result_ptr);
+        qtree_query(qtree->ne, search_area, result_ptr);
+        qtree_query(qtree->sw, search_area, result_ptr);
+        qtree_query(qtree->se, search_area, result_ptr);
     }
-}
-
-void qtree_free(QTree* qtree) {
-    if (qtree->objects.size > 0) {
-        free_objects(&qtree->objects);
-    }
-    parr_free(&qtree->objects);
-
-    if (!qtree->is_leaf) {
-        qtree_free(qtree->nw);
-        qtree_free(qtree->ne);
-        qtree_free(qtree->sw);
-        qtree_free(qtree->se);
-    }
-
-    free(qtree);
 }

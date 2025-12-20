@@ -3,51 +3,55 @@
 
 #include "parr.h"
 
-void parr_init(PArray* li) {
-    li->data = NULL;
-    li->size = 0;
-    li->capacity = 0;
+void parr_init(PArray* parr_ptr) {
+    parr_ptr->data = NULL;
+    parr_ptr->size = 0;
+    parr_ptr->capacity = 0;
 }
 
-void parr_ensure_capacity(PArray* li, size_t req_capacity) {
-    if (li->capacity >= req_capacity) return;
+void parr_destroy(PArray* parr_ptr) {
+    if (parr_ptr->data) {
+        free(parr_ptr->data);
+    }
 
-    size_t new_capacity = li->capacity == 0 ? 4 : li->capacity * 2;
+    parr_init(parr_ptr);
+}
+
+void parr_ensure_capacity(PArray* parr_ptr, size_t req_capacity) {
+    if (parr_ptr->capacity >= req_capacity) return;
+
+    size_t new_capacity = parr_ptr->capacity == 0 
+                        ? 4 : parr_ptr->capacity * 2;
     if (new_capacity < req_capacity)
         new_capacity = req_capacity;
 
-    void **new_data = realloc(li->data, new_capacity * sizeof(void*));
+    void **new_data = realloc(
+        parr_ptr->data, new_capacity * sizeof(void*)
+    );
     if (!new_data) {
         perror("realloc failed");
         exit(1);
     }
 
-    li->data = new_data;
-    li->capacity = new_capacity;
+    parr_ptr->data = new_data;
+    parr_ptr->capacity = new_capacity;
 }
 
-void parr_append(PArray* li, void *data) {
-    parr_ensure_capacity(li, li->size + 1);
-    li->data[li->size++] = data;
+void parr_append(PArray* parr_ptr, void *data) {
+    parr_ensure_capacity(parr_ptr, parr_ptr->size + 1);
+    parr_ptr->data[parr_ptr->size++] = data;
 }
 
-void* parr_at(PArray li, size_t index) {
-    if (index >= li.size) {
+void* parr_at(PArray parr, size_t index) {
+    if (index >= parr.size) {
         perror("Index out of range");
         exit(1);
     }
-    return li.data[index];
+    return parr.data[index];
 }
 
-void parr_remove(PArray* li, size_t index) {
-    if (index >= li->size) return;
-    li->data[index] = li->data[li->size - 1];
-    li->size--;
-}
-
-void parr_free(PArray* li) {
-    free(li->data);
-    li->data = NULL;
-    li->size = 0;
-    li->capacity = 0;
+void parr_remove(PArray* parr_ptr, size_t index) {
+    if (index >= parr_ptr->size) return;
+    parr_ptr->data[index] = parr_ptr->data[parr_ptr->size - 1];
+    parr_ptr->size--;
 }

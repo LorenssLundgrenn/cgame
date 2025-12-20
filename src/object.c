@@ -7,7 +7,7 @@
 #include "vec2d.h"
 #include "parr.h"
 
-Object* make_object(
+Object* object_create(
     Vec2d pos, 
     char ch,
     bool corp
@@ -20,9 +20,9 @@ Object* make_object(
     return obj;
 }
 
-void free_objects(PArray* objects) {
-    for (size_t i = 0; i < objects->size; i++) {
-        free(objects->data[i]);
+void object_free(Object** obj) {
+    if (obj && *obj) {
+        free(*obj);
+        *obj = NULL;
     }
-    objects->size = 0;
 }

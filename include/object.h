@@ -5,6 +5,9 @@
 
 #include "vec2d.h"
 
+typedef struct Object Object;
+typedef struct Actor Actor;
+
 // Body: physical representation
 
 typedef struct {
@@ -13,13 +16,10 @@ typedef struct {
     bool solid;
 } Body;
 
-// Actor: logical representation;
+// Actor: logical representation
 
 // implementation is specific to
 // the type of object
-
-typedef struct Object Object;
-typedef struct Actor Actor;
 
 typedef void (*ActorUpdateFn)(
     Actor* self, 
@@ -32,44 +32,63 @@ typedef void (*ActorInteractFn)(
     Object* src
 );
 
-typedef void (*ActorDestroyFn)(
-    Actor* self
-);
-
 struct Actor {
     ActorUpdateFn on_update;
     ActorInteractFn on_interact;
-    ActorDestroyFn destroy;
 };
 
+// handles the destruction of game
+// object component internals.
+// should NOT free Object itself
+typedef void (*ObjectDestroyFn)(
+    Object* self
+);
+
 // main game object struct
+// Object->destroy MUST be
+// defined
 struct Object {
     Body body;
     Actor* actor;
+    ObjectDestroyFn destroy;
 };
 
-// create a useable game object
+// suppress assertion error if there is no
+// dynamically allocated memory to free
+// within components
+void empty_ObjectDestroyFn(Object* obj);
+
+// create a useable game object with
+// NULL initialized components
 Object* object_create(
     Vec2d pos, 
     char glyph, 
     bool solid
 );
 
+// destroy and free components, free object and 
+// set its pointer to NULL
+void object_free(Object** obj);
+
+// set functions to NULL in case unused
 void actor_init(Actor* actor_wrapper);
 
-// actor_wrapper->ActorDestroyFn MUST 
-// be defined
-void object_attatch_actor(
+// - takes ownership of a heap-allocated copy
+// - caller retains ownership of actor wrapper
+// - object_free() will free obj->actor
+void object_attach_actor(
     Object* obj,
     Actor* actor_wrapper,
     size_t wrapper_size
 );
 
-void object_free(Object** obj);
-
-void empty_ActorDestroyFn(Actor* actor);
-
 // debug definitions
+
+Object* debug_object_create(
+    Vec2d pos, 
+    char glyph, 
+    bool solid
+);
 
 typedef struct PlayerActor {
     Actor base;
@@ -88,5 +107,7 @@ void player_on_interact(
     Object* owner, 
     Object* src
 );
+
+void player_destroy(Object* player);
 
 #endif

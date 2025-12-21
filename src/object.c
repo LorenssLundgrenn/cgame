@@ -8,16 +8,19 @@
 
 // internal helper functions
 
-void assert_ActorDestroyFn(Actor* actor) {
-    if (!actor->destroy) {
+void assert_ObjectDestroyFn(Object* obj) {
+    if (!obj->destroy) {
         fprintf(stderr, 
-            "error: actor has no destroy function\n"
+            "assertion error: object has "
+            "no destroy function\n"
         );
         abort();
     }
 }
 
 // external functions
+
+void empty_ObjectDestroyFn(Object* obj) { }
 
 Object* object_create(
     Vec2d pos, 
@@ -26,41 +29,22 @@ Object* object_create(
 ) {
     Object* obj = malloc(sizeof(Object));
     if (!obj) {
-        fprintf(stderr, "failed to allocate object\n");
+        fprintf(stderr, 
+            "failed to allocate object\n"
+        );
         abort();
     }
 
-    Body* body = &obj->body;
-    body->pos = pos;
-    body->glyph = glyph;
-    body->solid = solid;
+    obj->body = (Body){
+        .pos = pos,
+        .glyph = glyph,
+        .solid = solid
+    };
 
     obj->actor = NULL;
+    obj->destroy = NULL;
     
     return obj;
-}
-
-void actor_init(Actor* actor_wrapper) {
-    actor_wrapper->destroy = NULL;
-    actor_wrapper->on_interact = NULL;
-    actor_wrapper->on_update = NULL;
-}
-
-void object_attatch_actor(
-    Object* obj, 
-    Actor* actor_wrapper,
-    size_t wrapper_size
-) {
-    assert_ActorDestroyFn(actor_wrapper);
-
-    Actor* copy = malloc(wrapper_size);
-    if (!copy) {
-        fprintf(stderr, "failed to allocate actor\n");
-        abort();
-    }
-
-    memcpy(copy, actor_wrapper, wrapper_size);
-    obj->actor = copy;
 }
 
 void object_free(Object** obj_ptr) {
@@ -69,43 +53,76 @@ void object_free(Object** obj_ptr) {
     Object* obj = *obj_ptr;
     Actor* obj_actor = obj->actor;
 
-    if (obj_actor != NULL) {
-        assert_ActorDestroyFn(obj_actor);
+    assert_ObjectDestroyFn(obj);
+    obj->destroy(obj);
 
-        obj_actor->destroy(
-            obj_actor
-        );
-
-        free(obj_actor);
-        obj->actor = NULL;
-    }
+    free(obj_actor);
+    obj->actor = NULL;
 
     free(obj);
     *obj_ptr = NULL;
 }
 
-void empty_ActorDestroyFn(Actor* actor) {
+void actor_init(Actor* actor_wrapper) {
+    actor_wrapper->on_interact = NULL;
+    actor_wrapper->on_update = NULL;
+}
 
+void object_attach_actor(
+    Object* obj, 
+    Actor* actor_wrapper,
+    size_t wrapper_size
+) {
+    if (obj->actor) {
+        fprintf(stderr, 
+            "can't attach actor to object"
+            "with a valid actor\n"
+        );
+        abort();
+    }
+    
+    Actor* copy = malloc(wrapper_size);
+    if (!copy) {
+        fprintf(stderr, 
+            "failed to allocate actor\n"
+        );
+        abort();
+    }
+
+    memcpy(copy, actor_wrapper, wrapper_size);
+    obj->actor = copy;
 }
 
 // debug implementation
 
 #include <ncurses.h>
 
+Object* debug_object_create(
+    Vec2d pos, 
+    char glyph, 
+    bool solid
+) {
+    Object* obj = object_create(pos, glyph, solid);
+    obj->destroy = empty_ObjectDestroyFn;
+    return obj;
+}
+
 Object* player_create() {
     Object* player = object_create(
         (Vec2d){.x=5, .y=5}, 'P', true
     );
+    player->destroy = player_destroy;
 
     PlayerActor player_actor;
     actor_init(&player_actor.base);
-    
-    player_actor.base.destroy = empty_ActorDestroyFn;
-    player_actor.base.on_interact = player_on_interact;
-    player_actor.base.on_update = player_update;
+
+    player_actor.base = (Actor){
+        .on_interact = player_on_interact,
+        .on_update = player_update
+    };
     player_actor.health = 100.0;
 
-    object_attatch_actor(player, 
+    object_attach_actor(player,     
         (Actor*)&player_actor, 
         sizeof(PlayerActor)
     );
@@ -134,4 +151,8 @@ void player_on_interact(
         "player interact fn called, health: %f",
         ((PlayerActor*)self)->health
     );
+}
+
+void player_destroy(Object* player) {
+    printf("called player destroy function\n");
 }

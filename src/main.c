@@ -95,13 +95,13 @@ void main_loop() {
     PArray objects; parr_init(&objects);
 
     parr_append(&objects, player);
-    parr_append(&objects, object_create((Vec2d){.x=1, .y=1}, '#', true));
-    parr_append(&objects, object_create((Vec2d){.x=10, .y=3}, '#', true));
-    parr_append(&objects, object_create((Vec2d){.x=6, .y=9}, '#', true));
-    parr_append(&objects, object_create((Vec2d){.x=5, .y=9}, '#', false));
-    parr_append(&objects, object_create((Vec2d){.x=4, .y=9}, '#', true));
-    parr_append(&objects, object_create((Vec2d){.x=0, .y=0}, 'i', false));
-    parr_append(&objects, object_create((Vec2d){.x=16, .y=16}, 'i', false));
+    parr_append(&objects, debug_object_create((Vec2d){.x=1, .y=1}, '#', true));
+    parr_append(&objects, debug_object_create((Vec2d){.x=10, .y=3}, '#', true));
+    parr_append(&objects, debug_object_create((Vec2d){.x=6, .y=9}, '#', true));
+    parr_append(&objects, debug_object_create((Vec2d){.x=5, .y=9}, '#', false));
+    parr_append(&objects, debug_object_create((Vec2d){.x=4, .y=9}, '#', true));
+    parr_append(&objects, debug_object_create((Vec2d){.x=0, .y=0}, 'i', false));
+    parr_append(&objects, debug_object_create((Vec2d){.x=16, .y=16}, 'i', false));
 
     bool running = true;
     while (running) {

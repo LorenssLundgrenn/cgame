@@ -42,12 +42,12 @@ void parr_append(PArray* parr_ptr, void *data) {
     parr_ptr->data[parr_ptr->size++] = data;
 }
 
-void* parr_at(PArray parr, size_t index) {
+void** parr_at(PArray parr, size_t index) {
     if (index >= parr.size) {
         perror("Index out of range");
         exit(1);
     }
-    return parr.data[index];
+    return &parr.data[index];
 }
 
 void parr_remove(PArray* parr_ptr, size_t index) {

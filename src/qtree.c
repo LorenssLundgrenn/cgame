@@ -11,7 +11,7 @@
 
 void qtree_move_objects(QTree* qtree) {
     for (int i = 0; i < qtree->objects.size; i++) {
-        Object* obj = parr_at(qtree->objects, i);
+        Object* obj = *parr_at(qtree->objects, i);
 
         if (qtree_insert(qtree->nw, obj)) continue;
         if (qtree_insert(qtree->ne, obj)) continue;
@@ -104,7 +104,7 @@ void qtree_free(QTree** qtree_ptr) {
 }
 
 bool qtree_insert(QTree* qtree, Object* obj) {
-    if (!rect_contains_vec2d(qtree->region, obj->pos)) {
+    if (!rect_contains_vec2d(qtree->region, obj->body.pos)) {
         return false;
     }
 
@@ -139,9 +139,9 @@ void qtree_query(
 
     if (qtree->is_leaf) {
         for (int i = 0; i < qtree->objects.size; i++) {
-            Object* obj = parr_at(qtree->objects, i);
+            Object* obj = *parr_at(qtree->objects, i);
 
-            if (rect_contains_vec2d(search_area, obj->pos)) {
+            if (rect_contains_vec2d(search_area, obj->body.pos)) {
                 parr_append(result_ptr, obj);
             }
         }
